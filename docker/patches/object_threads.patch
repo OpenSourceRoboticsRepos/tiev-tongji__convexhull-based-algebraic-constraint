@@ -1,0 +1,37 @@
+--- a/src/LocalMapping.cc
++++ b/src/LocalMapping.cc
+@@ -865,6 +865,7 @@
+ void LocalMapping::UpdateObject()
+ {
+     unique_lock<mutex> lock(mMutexObject);
++    unique_lock<mutex> lock2(mpMap->mMutexMapUpdate);
+ 
+     const std::vector<MapObject*> &vObjs = mpMap->GetAllMapObjects();
+ 
+@@ -891,6 +892,7 @@
+ void LocalMapping::MergePotentialAssObjs()
+ {
+     unique_lock<mutex> lock(mMutexObject);
++    unique_lock<mutex> lock2(mpMap->mMutexMapUpdate);
+ 
+     const std::vector<MapObject*> &vObjs = mpMap->GetAllMapObjects();
+ 
+@@ -919,6 +921,7 @@
+ void LocalMapping::WhetherOverlapObject()
+ {
+     unique_lock<mutex> lock(mMutexObject);
++    unique_lock<mutex> lock2(mpMap->mMutexMapUpdate);
+ 
+     const vector<MapObject*> &vObjs = mpMap->GetAllMapObjects();
+ 
+--- a/src/Optimizer.cc
++++ b/src/Optimizer.cc
+@@ -1091,7 +1091,7 @@
+                 continue;
+             }
+ 
+-            if(!pKFi->isBad())
++            if(!pKFi->isBad() && optimizer.vertex(pKFi->mnId))
+             {
+                 int scale_level = obj_2d->mScaleLevel;
+                 g2o::EdgeSE3EllipsoidProjPolygonOnlyPose* e = new g2o::EdgeSE3EllipsoidProjPolygonOnlyPose();

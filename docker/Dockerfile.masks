@@ -1,0 +1,21 @@
+# Image that makes the segmentation input (inference only).
+# The authors released no masks. The paper names YOLOv8 for detection and SAM for the
+# contours, not the model sizes; this image uses YOLOv8x and SAM ViT-B, both pretrained.
+#
+# Build: docker build -f docker/Dockerfile.masks -t convexhull:masks docker
+# Run:   docker run --rm --gpus all -v <data>:/data convexhull:masks \
+#          /data/rgbd_dataset_freiburg3_teddy /data/masks/fr3_teddy
+#   Weights (131 MB + 375 MB) are kept in <data>/weights. Works on the CPU too, slowly.
+#   Then: docker run --rm -v <data>:/data -e SEQ=fr3_teddy -e MASKS=/data/masks convexhull:demo
+FROM python:3.10-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends git libgl1 libglib2.0-0 \
+ && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir torch==2.1.2+cu118 torchvision==0.16.2+cu118 "numpy<2" \
+      --extra-index-url https://download.pytorch.org/whl/cu118
+RUN pip install --no-cache-dir "numpy<2" "opencv-python<4.11" ultralytics==8.2.103 \
+      git+https://github.com/facebookresearch/segment-anything.git@6fdee8f2727f4506cfbbe553e23b895e27956588
+COPY make_masks.py /opt/make_masks.py
+RUN useradd -m demo
+USER demo
+WORKDIR /home/demo
+ENTRYPOINT ["python3", "/opt/make_masks.py"]
