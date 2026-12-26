@@ -31,7 +31,7 @@
              }
  
 -            if(!pKFi->isBad())
-+            if(!pKFi->isBad() && optimizer.vertex(pKFi->mnId))
++            if(!pKFi->isBad() && pKFi->mnId<=maxKFid && optimizer.vertex(pKFi->mnId))
              {
                  int scale_level = obj_2d->mScaleLevel;
                  g2o::EdgeSE3EllipsoidProjPolygonOnlyPose* e = new g2o::EdgeSE3EllipsoidProjPolygonOnlyPose();

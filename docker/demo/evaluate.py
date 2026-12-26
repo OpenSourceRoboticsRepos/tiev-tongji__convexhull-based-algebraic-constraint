@@ -81,7 +81,9 @@ def main():
     p_ate, p_siou, p_mtd = PAPER[args.name]
     if args.rgbd:
         p_ate = PAPER_RGBD[args.name]
-    m_siou = siou[:, 3].mean() if len(siou) else 0.0
+    # An object without any observation above 0.4 has no SIoU (0/0 in the authors' function).
+    empty = int(np.isnan(siou[:, 3]).sum()) if len(siou) else 0
+    m_siou = float(np.nanmean(siou[:, 3])) if len(siou) > empty else 0.0
     m_mtd = mtd[:, 3].mean() if len(mtd) else float("nan")
     print("[demo] %s keyframes=%d matched=%d coverage=%.2f objects=%d"
           % (args.name, len(keyframes), len(est), cover, len(siou)))
@@ -92,6 +94,9 @@ def main():
     print("[demo] SIoU %.3f      paper %.3f      limit %.3f" % (m_siou, p_siou, p_siou - 0.10))
     print("[demo] SIoU leaves out %d of %d observations (IoU <= 0.4)"
           % discarded(os.path.join(args.results, "slam.log")))
+    if empty:
+        print("[demo] SIoU leaves out %d objects without any such observation; counted as 0 the mean is %.3f"
+              % (empty, m_siou * (len(siou) - empty) / len(siou)))
     print("[demo] MTD  %.3e  paper %.3e  (no limit)" % (m_mtd, p_mtd))
     checks = [("ATE", error <= 1.5 * p_ate), ("SIoU", m_siou >= p_siou - 0.10), ("coverage >= 0.80", cover >= 0.8)]
     for name, good in checks:

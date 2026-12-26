@@ -14,7 +14,7 @@ data: "TUM RGB-D fr1_desk (344 MB), fr3_teddy (1.2 GB), fr3_long_office_househol
 demo: "monocular quadric SLAM on TUM fr1_desk with bundled masks; ATE and SIoU against Tables I and II"
 run_command: "docker build -t convexhull:demo . && docker run --rm --user $(id -u):$(id -g) -v $PWD/data:/data convexhull:demo"
 result: partial
-result_detail: "Released code, mono, our masks, ATE and SIoU (paper): fr1_desk 0.0133 m, 0.627 (0.0142, 0.719), median of 3; fr3_teddy 1 of 5 runs within the limits. With three small patches: fr3_teddy 0.0123 m, 0.756 (0.0223, 0.764), median of 5; RGB-D fr1_desk 0.0187 m (0.0161) and fr3_teddy 0.0093 m (0.0145), median of 3"
+result_detail: "Medians, our masks, ATE and SIoU (paper). Released code, mono: fr1_desk 0.0133 m, 0.627 (0.0142, 0.719); fr3_office 0.0126 m, 0.650 (0.0104, 0.705); fr3_teddy fails (1 of 5 runs within the limits). With three small patches, mono: 0.0130, 0.0099 and 0.0160 m (fr3_teddy: 3 of 5 runs within the limits); RGB-D: 0.0171, 0.0094 and 0.0241 m (0.0161, 0.0095, 0.0145), fr3_teddy above the limit"
 fixes: "method module, Thirdparty and vocabulary downloaded from the authors' first commit; build file and executable written; TUM settings, class names and t-test table from the lab's earlier repository; masks generated; -march=native removed; headless run"
 date: "2026-12-26"
 ---
@@ -25,10 +25,11 @@ date: "2026-12-26"
 
 The current `main` lacks the `QuadricSLAM` module, its libraries, the build file, the executable and the segmentation input. The module is in the authors' first commit of the same repository. With it, a build file, a small driver and our own masks, the monocular system builds and runs.
 
-- **fr1_desk**: the trajectory error is at the level of the paper, SIoU is about 0.09 lower.
-- **fr3_teddy**: SIoU is near the paper, but the released code gives very different trajectories from run to run (0.011 to 0.52 m) and sometimes crashes. With three small patches, all of 5 runs are within the limits.
-- **RGB-D**: the released code crashes at the first key frame with objects. With the patches it runs, and the errors are near those of the paper.
-- We did **not** see a gain over the same program without objects.
+- **fr1_desk and fr3_office**: the trajectory error is within our limit (1.5 x the paper), and SIoU is 0.06 to 0.09 lower than in the paper.
+- **fr3_teddy**: SIoU is near the paper, but the trajectories of the released code differ a lot from run to run (0.011 to 0.52 m), and the program sometimes crashes. With three small patches there was no crash and the median is within the limits, but 2 of 5 runs still had a large error.
+- **RGB-D**: the released code crashes at the first key frame with objects. With the patches it runs. The errors of fr1_desk and fr3_office are near those of the paper; fr3_teddy is above our limit.
+
+We did **not** see a gain over the same program without objects.
 
 The result is `partial`: the module and the masks do not come from the current repository, few sequences were run, and fr3_teddy fails as released.
 
@@ -56,7 +57,7 @@ The repository has no licence file, so nothing is copied into this branch: the D
 
 ## Test of this branch
 
-Repeated on a second computer (16 threads, shared; container limited to 2 CPUs and 24 GB, no GPU for SLAM). The masks of fr3_teddy were made there with an RTX 3090 (531 s, 2409 images). All runs with playback rate 0.5.
+Repeated on a second computer (16 threads, shared; container limited to 2 CPUs and 24 GB, no GPU for SLAM). The masks of fr3_teddy and fr3_office were made there with an RTX 3090 (531 s for 2409 images, 574 s for 2585). All runs with playback rate 0.5.
 
 **A correction first.** On the first computer the image lacked `parameters/t_test.txt`. The program does not complain, but without this table most of the t-test, one of the three data association strategies, is switched off. This was our mistake. All results below have the table, except where noted.
 
@@ -65,19 +66,42 @@ Released code, monocular, with objects:
 | Sequence | ATE, runs (m) | Median | Paper | SIoU, runs | Median | Paper | Coverage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | fr1_desk | 0.0126, 0.0133, 0.0142 | 0.0133 | 0.0142 | 0.647, 0.617, 0.627 | 0.627 | 0.719 | 0.87 to 0.88 |
+| fr3_office | 0.0109, 0.0157, 0.0126 | 0.0126 | 0.0104 | 0.661, 0.635, 0.650 | 0.650 | 0.705 | 0.86 to 0.89 |
 | fr3_teddy | 0.5159, 0.2184, 0.0464, crash, 0.0140 | 0.2184 | 0.0223 | 0.706, 0.741, 0.745, crash, 0.757 | 0.741 | 0.764 | 0.63, 0.99, 0.99, crash, 1.00 |
 
-fr1_desk meets the criterion. fr3_teddy does not. Five more fr3_teddy runs with a diagnostic build (same code, with debug symbols) gave 0.0194, 0.0196 and 0.0109 m and two crashes. Two others, made before the image had a valid `masks/mask.png`, also crashed. Together: 5 crashes in 12 runs, and 4 runs within the limits.
+fr1_desk and fr3_office meet the criterion, fr3_teddy does not. More runs with a diagnostic build (same code, with debug symbols):
 
-With the three patches (`FIX_LOOP=1`, `FIX_THREADS=1`, `FIX_RGBD=1`):
+- fr3_office: 0.0089 and 0.0098 m.
+- fr3_teddy: 0.0194, 0.0196 and 0.0109 m and two crashes. Two others, made before the image had a valid `masks/mask.png`, also crashed. Together: 5 crashes in 12 runs, and 4 runs within the limits.
+
+With the three patches of this branch (`FIX_LOOP=1`, `FIX_THREADS=1`, `FIX_RGBD=1`):
 
 | Sequence, mode | ATE, runs (m) | Median | Paper | SIoU, runs | Median | Paper (mode not stated) | Coverage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| fr3_teddy, mono | 0.0279, 0.0123, 0.0228, 0.0106, 0.0114 | 0.0123 | 0.0223 | 0.750, 0.761, 0.756, 0.748, 0.759 | 0.756 | 0.764 | 0.99 to 1.00 |
-| fr1_desk, RGB-D | 0.0188, 0.0187, 0.0181 | 0.0187 | 0.0161 | 0.643, 0.624, 0.620 | 0.624 | 0.719 | 0.90 to 0.93 |
-| fr3_teddy, RGB-D | 0.0081, 0.0093, 0.0183 | 0.0093 | 0.0145 | 0.757, 0.763, 0.757 | 0.757 | 0.764 | 0.96 to 0.98 |
+| fr1_desk, mono | 0.0130, 0.0148, 0.0122 | 0.0130 | 0.0142 | 0.648, 0.668, 0.599 | 0.648 | 0.719 | 0.88 |
+| fr3_office, mono | 0.0099, 0.0099, 0.0101, 0.0094, 0.0114 | 0.0099 | 0.0104 | 0.658, 0.662, 0.666, 0.681, 0.631 | 0.662 | 0.705 | 0.99 to 1.00 |
+| fr3_teddy, mono | 0.0138, 0.0196, 0.0812, 0.0160, 0.6608 | 0.0160 | 0.0223 | 0.758, 0.772, 0.676, 0.739, 0.689 | 0.739 | 0.764 | 0.99 to 1.00 |
+| fr1_desk, RGB-D | 0.0173, 0.0171, 0.0169 | 0.0171 | 0.0161 | 0.654, 0.653, 0.678 | 0.654 | 0.719 | 0.88 to 0.95 |
+| fr3_office, RGB-D | 0.0099, 0.0093, 0.0094 | 0.0094 | 0.0095 | 0.651, 0.652, 0.672 | 0.652 | 0.705 | 0.92 to 1.00 |
+| fr3_teddy, RGB-D | 0.0278, 0.0241, 0.0085 | **0.0241** (limit 0.0218) | 0.0145 | 0.774, 0.746, 0.769 | 0.769 | 0.764 | 0.94 to 0.98 |
 
-With an earlier version of the patches (without the change in `Optimizer.cc` and without the RGB-D patch), monocular: fr1_desk 0.0139, 0.0126, 0.0142 m; fr3_teddy 0.4837, 0.5628, 0.0123, 0.0142, 0.0168 m. So large errors can still happen: the patches remove the crashes and the stopped mapping, not all of the spread.
+All rows meet the criterion except fr3_teddy in RGB-D mode. On fr3_teddy, mono, two single runs of five do not.
+
+**Earlier versions of the patches.** The check in `Optimizer.cc` (finding 2) was first missing and then incomplete. The runs of those versions are not in the table:
+
+| Version | Sequence, mode | ATE, runs (m) |
+| --- | --- | --- |
+| no check, no RGB-D patch | fr1_desk, mono | 0.0139, 0.0126, 0.0142 |
+| no check, no RGB-D patch | fr3_teddy, mono | 0.4837, 0.5628, 0.0123, 0.0142, 0.0168 |
+| no check | fr1_desk, RGB-D | 0.0180, 0.0164, 0.0180 |
+| no check | fr3_teddy, RGB-D | 0.0257, crash, crash |
+| incomplete check | fr3_teddy, mono | 0.0279, 0.0123, 0.0228, 0.0106, 0.0114 |
+| incomplete check | fr3_office, mono | 0.0110, 0.6763, 1.6236 |
+| incomplete check | fr1_desk, RGB-D | 0.0188, 0.0187, 0.0181 |
+| incomplete check | fr3_office, RGB-D | 0.0095 |
+| incomplete check | fr3_teddy, RGB-D | 0.0081, 0.0093, 0.0183 |
+
+So the patches remove the crashes and the stopped mapping, but not the spread on fr3_teddy. With so few runs, small differences between versions mean nothing.
 
 Released code without objects (empty detections, plain ORB-SLAM2 in the same program):
 
@@ -88,11 +112,9 @@ Released code without objects (empty detections, plain ORB-SLAM2 in the same pro
 | fr3_teddy, mono | 0.0150, 0.0140, 0.0144 | 0.0144 | 0.0505 |
 | fr1_desk, RGB-D | 0.0173 | | 0.0171 |
 
-On fr3_teddy the runs without objects are more regular than those with objects. (On the first computer the runs without objects gave about 0.72 m there; we do not know why.)
+We see no clear gain from the objects. On fr3_teddy the runs without objects are more regular than those with objects. (On the first computer the runs without objects gave about 0.72 m there; we do not know why.)
 
-A second evaluation program, written apart (interpolated ground truth, quaternion method for the alignment), gives the same ATE within 0.0002 m for every saved trajectory.
-
-**fr3_office with objects was not repeated**, because the GPU was not free to make its masks. On the first computer, without the t-test table: 0.0093 and 0.0111 m, SIoU 0.640 and 0.637, and one crash (paper: 0.0104 m and 0.705).
+A second evaluation program, written apart (interpolated ground truth, quaternion method for the alignment), gives the same ATE within 0.0002 m for every trajectory we compared.
 
 ### SIoU
 
@@ -102,14 +124,16 @@ Eq. 13 of the paper is the IoU between the reprojected conic and the segmentatio
 - in the final report it leaves out every observation with IoU <= 0.4;
 - it replaces the ellipse by a polygon with 10 corners.
 
-We computed SIoU again from the saved quadrics, poses and masks, with our own projection. With hull and filter we get 0.665 (authors' function 0.645) for one fr1_desk run and 0.753, 0.769, 0.777 (0.742, 0.758, 0.772) for three fr3_teddy runs. Without the filter the values change by less than 0.03. With the contour they are 0.653 and 0.696 to 0.709. So on fr3_teddy the choice between hull and contour matters by about 0.06. We do not know which one Table II uses.
+If no observation of an object is above 0.4, the function returns "not a number" (0/0). Our script first gave no mean SIoU in this case. Now it leaves these objects out and also prints the mean with 0 for them. In the three fr3_office runs above, 2, 5 and 0 objects are left out; with 0 for them the SIoU is 0.644, 0.552 and 0.650.
+
+We computed SIoU again from the saved quadrics, poses and masks, with our own projection. With hull and filter we get 0.665 (authors' function 0.645) for one fr1_desk run and 0.753, 0.769, 0.777 (0.742, 0.758, 0.772) for three fr3_teddy runs. For two fr3_office runs of the released code we get 0.675 and 0.657 (0.664, 0.649). Without the filter the values of these runs are 0.002 to 0.035 lower. But in a run with a bad trajectory (0.23 m) the filter hides the problem: 0.757 with it, 0.454 without. With the contour the values are 0.653 (fr1_desk), 0.696 to 0.709 (fr3_teddy) and 0.648, 0.637 (fr3_office). So on fr3_teddy the choice between hull and contour matters by about 0.06. We do not know which one Table II uses.
 
 ## Findings in the code
 
-1. **Mapping stops after a loop closure.** `RunGlobalBundleAdjustment` calls `mpLocalMapper->RequestStop()` and never `Release()`. ORB-SLAM2 (`LoopClosing.cc:739-743`) and the lab's 2022 repository have three more lines there (`InformNewBigChange()`, `Release()`, a message). We looked for another place that releases the mapper after the global BA and found none, and the paper says that loop closure was enabled. The program prints "Local Mapping STOP" without "RELEASE", and no key frame is added afterwards. Three monocular fr3_teddy runs closed a loop without the lines: coverage 0.49, 0.62 and 0.63. Five runs closed a loop with them (one monocular, four RGB-D): 0.94 to 1.00. Patch: `docker/patches/loop_release.patch`.
+1. **Mapping stops after a loop closure.** `RunGlobalBundleAdjustment` calls `mpLocalMapper->RequestStop()` and never `Release()`. ORB-SLAM2 (`LoopClosing.cc:739-743`) and the lab's 2022 repository have three more lines there (`InformNewBigChange()`, `Release()`, a message). We looked for another place that releases the mapper after the global BA and found none, and the paper says that loop closure was enabled. The program prints "Local Mapping STOP" without "RELEASE", and no key frame is added afterwards. In 12 runs with objects that closed a loop without the lines, the key frames cover 0.49 to 0.63 (three runs of fr3_teddy) and 0.85 to 0.89 (nine of fr3_office) of the sequence. In 23 runs with them: 0.92 to 1.00. Patch: `docker/patches/loop_release.patch`.
 2. **Two threads use the same objects without a common lock.**
-   - Two backtraces of the monocular crash are identical: the tracking thread reads the point set of an object (`mspAssociatedMP`) in `ComputeProjectRectFrame` while the mapping thread changes it. With the map lock in the three object functions of `LocalMapping.cc`, 0 of 18 monocular fr3_teddy runs crashed (5 of 12 without).
-   - In the RGB-D mode, 2 of 3 fr3_teddy runs still crashed in `LocalBundleAdjustment`: an object gets an observation from a key frame that was added after the optimisation problem was built, so its vertex does not exist. The global BA already checks this ("the second condition is crucial!"). With the same check, 0 of 3 crashed.
+   - Three backtraces of the monocular crash show the same place: the tracking thread reads the point set of an object (`mspAssociatedMP`) in `ComputeProjectRectFrame` while the mapping thread changes it. With the map lock in the three object functions of `LocalMapping.cc`, 0 of 23 monocular fr3_teddy runs crashed (5 of 12 without), and 0 of 12 of fr3_office (1 of 9 without, same backtrace).
+   - In the RGB-D mode, 2 of 3 fr3_teddy runs still crashed in `LocalBundleAdjustment`: an object gets an observation from a key frame that was added after the optimisation problem was built, so its vertex does not exist. The global BA already checks this ("the second condition is crucial!"). With a check, 0 of 10 RGB-D runs of fr3_teddy and fr3_office crashed. The check needs both conditions, `mnId<=maxKFid` and an existing vertex: the numbers above `maxKFid` belong to map points, so a newer key frame can have the number of a point. Our first check had only the second condition; 2 of 3 fr3_office runs with it had errors above 0.6 m, and 0 of 5 with the final one. We did not prove that this was the cause.
    - Patch: `docker/patches/object_threads.patch`.
 3. **RGB-D mode.** `GrabImageRGBD` never sets `mImRaw`, and `AssociateObjectMapPoint` needs its size (`Tracking.cc:1430`). The RGB-D `Frame` has no colour image, so `mnCols` and `mnRows` are 0, and it does not read the segmentation. Patch: `docker/patches/rgbd_objects.patch` (3 lines). In an earlier trial of ours almost no object was created: the reason was in our script, which did not renumber the masks when images without depth were left out. It is corrected.
 
