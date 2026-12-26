@@ -1,0 +1,29 @@
+--- a/src/Tracking.cc
++++ b/src/Tracking.cc
+@@ -216,6 +216,7 @@
+ 
+ cv::Mat Tracking::GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, const double &timestamp)
+ {
++    mImRaw = imRGB.clone();
+     mImGray = imRGB;
+     cv::Mat imDepth = imD;
+ 
+@@ -238,6 +239,7 @@
+         imDepth.convertTo(imDepth,CV_32F,mDepthMapFactor);
+ 
+     mCurrentFrame = Frame(mImGray,imDepth,timestamp,mpORBextractorLeft,mpORBVocabulary,mK,mDistCoef,mbf,mThDepth);
++    mCurrentFrame.mRawImage = mImRaw;
+ 
+     Track();
+ 
+--- a/src/Frame.cc
++++ b/src/Frame.cc
+@@ -171,6 +171,8 @@
+     mb = mbf/fx;
+ 
+     AssignFeaturesToGrid();
++
++    ReadSegDetections();
+ }
+ 
+ Frame::Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth)

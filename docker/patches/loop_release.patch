@@ -1,0 +1,15 @@
+--- a/src/LoopClosing.cc
++++ b/src/LoopClosing.cc
+@@ -764,6 +764,12 @@
+                     pMP->SetWorldPos(Rwc*Xc+twc);
+                 }
+             }            
++
++            mpMap->InformNewBigChange();
++
++            mpLocalMapper->Release();
++
++            cout << "Map updated!" << endl;
+         }
+         mbFinishedGBA = true;
+         mbRunningGBA = false;
